@@ -88,6 +88,17 @@ class MerchantBusinessViewSet(viewsets.ModelViewSet):
         )
 
 
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        # O comerciante não altera aprovação nem patrocínio; recusado volta para análise.
+        serializer.save(
+            municipality=instance.municipality,
+            owner=instance.owner,
+            status="pending" if instance.status == "rejected" else instance.status,
+            is_sponsored=instance.is_sponsored,
+        )
+
+
 class MerchantOfferViewSet(viewsets.ModelViewSet):
     permission_classes = [IsMerchantUser]
     serializer_class = OfferSerializer
@@ -117,6 +128,19 @@ class MerchantOfferViewSet(viewsets.ModelViewSet):
         )
 
 
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        business = serializer.validated_data.get("business", instance.business)
+        if business.owner_id != self.request.user.id or business.municipality_id != instance.municipality_id:
+            raise PermissionDenied("Você só pode publicar ofertas para sua própria empresa neste município.")
+        # Oferta alterada volta para aprovação.
+        serializer.save(
+            municipality=instance.municipality,
+            status="pending",
+            is_sponsored=instance.is_sponsored,
+        )
+
+
 class MerchantAdvertisementViewSet(viewsets.ModelViewSet):
     permission_classes = [IsMerchantUser]
     serializer_class = AdvertisementSerializer
@@ -139,4 +163,12 @@ class MerchantAdvertisementViewSet(viewsets.ModelViewSet):
             municipality=tenant,
             actor=self.request.user,
             request=self.request,
+        )
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        serializer.save(
+            municipality=instance.municipality,
+            advertiser=instance.advertiser,
+            status="pending",
         )

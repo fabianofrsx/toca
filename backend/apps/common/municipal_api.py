@@ -20,8 +20,10 @@ from apps.common.serializers import (
     OfferSerializer,
     OpportunitySerializer,
     PostSerializer,
+    PublicServiceSerializer,
     TourismPlaceSerializer,
 )
+from apps.public_services.models import PublicService
 from apps.content.models import Banner, Post
 from apps.events.models import Event
 from apps.notifications.models import Notification
@@ -207,6 +209,17 @@ class MunicipalBannerViewSet(BaseMunicipalViewSet):
     audit_prefix = "municipal.banner"
 
 
+class MunicipalServiceViewSet(BaseMunicipalViewSet):
+    """Telefones úteis e serviços municipais exibidos no aplicativo."""
+
+    model_class = PublicService
+    serializer_class = PublicServiceSerializer
+    module_key = "official_posts"
+    audit_prefix = "municipal.service"
+    filterset_fields = ["status", "department"]
+    search_fields = ["name", "department"]
+
+
 class MunicipalBusinessViewSet(BaseMunicipalViewSet):
     model_class = Business
     serializer_class = BusinessSerializer
@@ -252,6 +265,19 @@ class MunicipalOfferViewSet(BaseMunicipalViewSet):
     module_key = "offers"
     audit_prefix = "municipal.offer"
     filterset_fields = ["status", "business", "is_sponsored"]
+
+    def _check_business(self, serializer):
+        business = serializer.validated_data.get("business")
+        if business and business.municipality_id != resolve_municipal_tenant(self.request).id:
+            raise PermissionDenied("Estabelecimento de outro município.")
+
+    def perform_create(self, serializer):
+        self._check_business(serializer)
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self._check_business(serializer)
+        super().perform_update(serializer)
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
@@ -313,8 +339,14 @@ class MunicipalNotificationViewSet(BaseMunicipalViewSet):
         )
 
 
+class IsMunicipalAdmin(IsMunicipalStaff):
+    """Gestão de equipe é exclusiva do administrador municipal."""
+
+    allowed_roles = (Role.MUNICIPAL_ADMIN,)
+
+
 class MunicipalMemberViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsMunicipalStaff]
+    permission_classes = [IsMunicipalAdmin]
     serializer_class = MembershipManageSerializer
 
     def get_queryset(self):
@@ -325,11 +357,23 @@ class MunicipalMemberViewSet(viewsets.ModelViewSet):
         tenant = resolve_municipal_tenant(request)
         email = (request.data.get("email") or "").strip().lower()
         name = (request.data.get("name") or "").strip()
-        password = request.data.get("password") or "Toca@2026"
+        password = request.data.get("password") or ""
         role_code = request.data.get("role_code", Role.EDITOR)
 
         if role_code == Role.FRSX_ADMIN:
             raise PermissionDenied("Município não pode atribuir perfil FRSX Master.")
+
+        if not email or "@" not in email:
+            return Response({"detail": "Informe um e-mail válido."}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = User.objects.filter(email=email).first()
+        if existing and existing.is_frsx_master:
+            raise PermissionDenied("Este usuário não pode ser vinculado pelo município.")
+        if (not existing or not existing.has_usable_password()) and len(password) < 8:
+            return Response(
+                {"detail": "Defina uma senha inicial com pelo menos 8 caracteres."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         role = Role.objects.filter(code=role_code).first()
         if not role:

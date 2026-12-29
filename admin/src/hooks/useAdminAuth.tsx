@@ -7,6 +7,7 @@ import { DEMO_ENABLED } from '../services/demoFlag';
 interface AdminSession {
   user: AdminUser;
   accessToken: string | null;
+  refreshToken?: string | null;
   portal: PortalType;
   tenantSlug: string | null;
   mode: 'api' | 'demo_local';
@@ -76,6 +77,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         persist({
           user: res.user,
           accessToken: res.access,
+          refreshToken: res.refresh,
           portal,
           tenantSlug,
           mode: 'api',

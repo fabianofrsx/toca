@@ -238,6 +238,7 @@ class BusinessSerializer(serializers.ModelSerializer):
 class OpportunitySerializer(serializers.ModelSerializer):
     class Meta:
         model = Opportunity
+        extra_kwargs = {"application_url": {"required": False, "allow_blank": True}}
         fields = [
             "id",
             "title",
@@ -330,6 +331,7 @@ class DeviceTokenSerializer(serializers.ModelSerializer):
 class AdvertisementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Advertisement
+        extra_kwargs = {"destination_url": {"required": False, "allow_blank": True}}
         fields = [
             "id",
             "advertiser",

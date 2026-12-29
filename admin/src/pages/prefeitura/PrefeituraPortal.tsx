@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import {
   BarChart3,
@@ -9,36 +9,26 @@ import {
   Image,
   Landmark,
   LayoutDashboard,
+  Phone,
+  Store,
   ShieldAlert,
   Users,
 } from 'lucide-react';
 import { PortalLayout, NavItemConfig } from '../../layouts/PortalLayout';
-import { useAdminAuth } from '../../hooks/useAdminAuth';
-import { apiRequest } from '../../services/api';
-import {
-  DEMO_AUDIT_LOGS,
-  DEMO_BANNERS,
-  DEMO_BUSINESSES,
-  DEMO_EVENTS,
-  DEMO_OFFERS,
-  DEMO_OPPORTUNITIES,
-  DEMO_POSTS,
-  DEMO_TOURISM,
-} from '../../services/demoState';
-import { Card, MiniBarChart, PageTitle, StatCard } from '../../components/ui/AdminUI';
-import {
-  PrefeituraCreateEvent,
-  PrefeituraCreatePost,
-  PrefeituraEventsList,
-  PrefeituraPostsList,
-} from './PrefeituraContent';
+import { DEMO_POSTS } from '../../services/demoState';
+import { Card, FeedbackBanner, PageTitle, StatCard } from '../../components/ui/AdminUI';
+import { PrefeituraCreatePost, PrefeituraPostsView } from './PrefeituraContent';
 import {
   PrefeituraBannersView,
+  PrefeituraBusinessesView,
+  PrefeituraEventsView,
   PrefeituraModerationView,
   PrefeituraOpportunitiesView,
   PrefeituraReportsView,
+  PrefeituraServicesView,
   PrefeituraTourismView,
   PrefeituraUsersSecretariatsView,
+  useMunicipalStats,
 } from './PrefeituraModules';
 
 const PREFEITURA_NAV: NavItemConfig[] = [
@@ -47,6 +37,8 @@ const PREFEITURA_NAV: NavItemConfig[] = [
   { label: 'Eventos', to: '/prefeitura/eventos', icon: Calendar },
   { label: 'Oportunidades', to: '/prefeitura/oportunidades', icon: Briefcase },
   { label: 'Turismo', to: '/prefeitura/turismo', icon: Compass },
+  { label: 'Comércios', to: '/prefeitura/comercios', icon: Store },
+  { label: 'Telefones e serviços', to: '/prefeitura/servicos', icon: Phone },
   { label: 'Banners', to: '/prefeitura/banners', icon: Image },
   { label: 'Moderação', to: '/prefeitura/moderacao', icon: ShieldAlert },
   { label: 'Usuários', to: '/prefeitura/usuarios', icon: Users },
@@ -54,185 +46,56 @@ const PREFEITURA_NAV: NavItemConfig[] = [
   { label: 'Relatórios', to: '/prefeitura/relatorios', icon: BarChart3 },
 ];
 
-export const PrefeituraPortal: React.FC = () => {
-  const { session } = useAdminAuth();
-  const [posts, setPosts] = useState(DEMO_POSTS);
-  const [events, setEvents] = useState(DEMO_EVENTS);
-  const [opportunities, setOpportunities] = useState(DEMO_OPPORTUNITIES);
-  const [tourism, setTourism] = useState(DEMO_TOURISM);
-  const [banners, setBanners] = useState(DEMO_BANNERS);
-  const [businesses, setBusinesses] = useState(DEMO_BUSINESSES);
-  const [offers, setOffers] = useState(DEMO_OFFERS);
-
-  const handlePublishPost = async (id: string) => {
-    if (session?.mode === 'api' && session.accessToken) {
-      await apiRequest(`/api/v1/municipal/posts/${id}/publish/`, {
-        method: 'POST',
-        token: session.accessToken,
-        tenantSlug: session.tenantSlug,
-      });
-    }
-    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'published' } : p)));
-  };
-
-  const handleArchivePost = async (id: string) => {
-    if (session?.mode === 'api' && session.accessToken) {
-      await apiRequest(`/api/v1/municipal/posts/${id}/archive/`, {
-        method: 'POST',
-        token: session.accessToken,
-        tenantSlug: session.tenantSlug,
-      });
-    }
-    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'archived' } : p)));
-  };
-
-  const handleOfferModeration = async (id: string, decision: 'approve' | 'reject') => {
-    if (session?.mode === 'api' && session.accessToken) {
-      await apiRequest(`/api/v1/municipal/offers/${id}/${decision}/`, {
-        method: 'POST',
-        token: session.accessToken,
-        tenantSlug: session.tenantSlug,
-      });
-    }
-    setOffers((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, status: decision === 'approve' ? 'published' : 'rejected' } : o))
-    );
-  };
-
-  const handleBusinessModeration = async (id: string, decision: 'approve' | 'reject') => {
-    if (session?.mode === 'api' && session.accessToken) {
-      await apiRequest(`/api/v1/municipal/businesses/${id}/${decision}/`, {
-        method: 'POST',
-        token: session.accessToken,
-        tenantSlug: session.tenantSlug,
-      });
-    }
-    setBusinesses((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, status: decision === 'approve' ? 'published' : 'rejected' } : b))
-    );
-  };
-
-  const pendingCount =
-    offers.filter((o) => o.status === 'pending').length +
-    businesses.filter((b) => b.status === 'pending').length;
-
+const Dashboard: React.FC = () => {
+  const { stats, error } = useMunicipalStats();
+  const value = (n?: number) => n ?? '…';
   return (
-    <PortalLayout
-      portalTitle="Prefeitura"
-      portalSubtitle="União dos Palmares — AL"
-      accentColor="#420E00"
-      navItems={PREFEITURA_NAV}
-    >
-      <Routes>
-        <Route
-          index
-          element={
-            <>
-              <PageTitle
-                title="Dashboard Municipal"
-                subtitle="Área isolada de União dos Palmares — dados estritamente separados de outros municípios"
-                actions={
-                  <div
-                    style={{
-                      background: '#FFFFFF',
-                      padding: '8px 14px',
-                      borderRadius: '12px',
-                      border: '1px solid var(--toca-divider)',
-                    }}
-                  >
-                    <img
-                      src={`${import.meta.env.BASE_URL}brand/prefeitura-uniao-dos-palmares.png`}
-                      alt="Prefeitura União dos Palmares — Tocando pra Frente"
-                      style={{ height: '34px', width: 'auto', display: 'block', objectFit: 'contain' }}
-                    />
-                  </div>
-                }
-              />
-              <div className="admin-grid-4">
-                <StatCard label="Comunicados publicados" value={posts.filter((p) => p.status === 'published').length} />
-                <StatCard label="Eventos cadastrados" value={events.length} accent="#DB2777" />
-                <StatCard label="Oportunidades" value={opportunities.length} accent="#16A36A" />
-                <StatCard label="Pendentes de moderação" value={pendingCount} accent="#F59E0B" />
-              </div>
-              <Card title="Visualizações semanais da cidade">
-                <MiniBarChart
-                  data={[
-                    { label: 'Seg', value: 112 },
-                    { label: 'Ter', value: 148 },
-                    { label: 'Qua', value: 165 },
-                    { label: 'Qui', value: 192 },
-                    { label: 'Sex', value: 230 },
-                    { label: 'Sáb', value: 280 },
-                  ]}
-                />
-              </Card>
-            </>
-          }
-        />
-        <Route
-          path="comunicados"
-          element={
-            <PrefeituraPostsList
-              posts={posts}
-              onPublish={handlePublishPost}
-              onArchive={handleArchivePost}
+    <>
+      <PageTitle
+        title="Dashboard Municipal"
+        subtitle="Área isolada de União dos Palmares — dados estritamente separados de outros municípios"
+        actions={
+          <div style={{ background: '#FFFFFF', padding: '8px 14px', borderRadius: '12px', border: '1px solid var(--toca-divider)' }}>
+            <img
+              src={`${import.meta.env.BASE_URL}brand/prefeitura-uniao-dos-palmares.png`}
+              alt="Prefeitura União dos Palmares — Tocando pra Frente"
+              style={{ height: '34px', width: 'auto', display: 'block', objectFit: 'contain' }}
             />
-          }
-        />
-        <Route
-          path="comunicados/novo"
-          element={<PrefeituraCreatePost onCreated={(p) => setPosts((prev) => [p, ...prev])} />}
-        />
-        <Route path="eventos" element={<PrefeituraEventsList events={events} />} />
-        <Route
-          path="eventos/novo"
-          element={<PrefeituraCreateEvent onCreated={(e) => setEvents((prev) => [e, ...prev])} />}
-        />
-        <Route
-          path="oportunidades"
-          element={
-            <PrefeituraOpportunitiesView
-              items={opportunities}
-              onAdd={(o) => setOpportunities((prev) => [o, ...prev])}
-            />
-          }
-        />
-        <Route
-          path="turismo"
-          element={
-            <PrefeituraTourismView
-              places={tourism}
-              onAdd={(t) => setTourism((prev) => [t, ...prev])}
-            />
-          }
-        />
-        <Route
-          path="banners"
-          element={
-            <PrefeituraBannersView
-              banners={banners}
-              onAdd={(b) => setBanners((prev) => [b, ...prev])}
-            />
-          }
-        />
-        <Route
-          path="moderacao"
-          element={
-            <PrefeituraModerationView
-              businesses={businesses}
-              offers={offers}
-              auditLogs={DEMO_AUDIT_LOGS}
-              onApproveOffer={(id) => handleOfferModeration(id, 'approve')}
-              onRejectOffer={(id) => handleOfferModeration(id, 'reject')}
-              onApproveBusiness={(id) => handleBusinessModeration(id, 'approve')}
-              onRejectBusiness={(id) => handleBusinessModeration(id, 'reject')}
-            />
-          }
-        />
-        <Route path="usuarios" element={<PrefeituraUsersSecretariatsView mode="users" />} />
-        <Route path="secretarias" element={<PrefeituraUsersSecretariatsView mode="secretariats" />} />
-        <Route path="relatorios" element={<PrefeituraReportsView />} />
-      </Routes>
-    </PortalLayout>
+          </div>
+        }
+      />
+      {error && <FeedbackBanner message={error} tone="error" />}
+      <div className="admin-grid-4">
+        <StatCard label="Comunicados publicados" value={value(stats?.posts_published)} />
+        <StatCard label="Eventos cadastrados" value={value(stats?.events_total)} accent="#DB2777" />
+        <StatCard label="Oportunidades" value={value(stats?.opportunities_published)} accent="#16A36A" />
+        <StatCard label="Pendentes de moderação" value={value(stats ? stats.businesses_pending + stats.offers_pending : undefined)} accent="#F59E0B" />
+      </div>
+      <Card title="Cidade no aplicativo">
+        <p style={{ margin: 0 }}>
+          {stats ? `${stats.businesses_total} comércios cadastrados e ${stats.views_total} interações registradas.` : 'Carregando…'}
+        </p>
+      </Card>
+    </>
   );
 };
+
+export const PrefeituraPortal: React.FC = () => (
+  <PortalLayout portalTitle="Prefeitura" portalSubtitle="União dos Palmares — AL" accentColor="#420E00" navItems={PREFEITURA_NAV}>
+    <Routes>
+      <Route index element={<Dashboard />} />
+      <Route path="comunicados" element={<PrefeituraPostsView demo={DEMO_POSTS} />} />
+      <Route path="comunicados/novo" element={<PrefeituraCreatePost />} />
+      <Route path="eventos" element={<PrefeituraEventsView />} />
+      <Route path="oportunidades" element={<PrefeituraOpportunitiesView />} />
+      <Route path="turismo" element={<PrefeituraTourismView />} />
+      <Route path="comercios" element={<PrefeituraBusinessesView />} />
+      <Route path="servicos" element={<PrefeituraServicesView />} />
+      <Route path="banners" element={<PrefeituraBannersView />} />
+      <Route path="moderacao" element={<PrefeituraModerationView />} />
+      <Route path="usuarios" element={<PrefeituraUsersSecretariatsView mode="users" />} />
+      <Route path="secretarias" element={<PrefeituraUsersSecretariatsView mode="secretariats" />} />
+      <Route path="relatorios" element={<PrefeituraReportsView />} />
+    </Routes>
+  </PortalLayout>
+);

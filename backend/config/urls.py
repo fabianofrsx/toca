@@ -25,6 +25,7 @@ from apps.common.municipal_api import (
     MunicipalOfferViewSet,
     MunicipalOpportunityViewSet,
     MunicipalPostViewSet,
+    MunicipalServiceViewSet,
     MunicipalTourismViewSet,
 )
 from apps.common.public_api import (
@@ -79,6 +80,7 @@ municipal_router.register("posts", MunicipalPostViewSet, basename="municipal-pos
 municipal_router.register("events", MunicipalEventViewSet, basename="municipal-events")
 municipal_router.register("opportunities", MunicipalOpportunityViewSet, basename="municipal-opportunities")
 municipal_router.register("tourism", MunicipalTourismViewSet, basename="municipal-tourism")
+municipal_router.register("services", MunicipalServiceViewSet, basename="municipal-services")
 municipal_router.register("banners", MunicipalBannerViewSet, basename="municipal-banners")
 municipal_router.register("businesses", MunicipalBusinessViewSet, basename="municipal-businesses")
 municipal_router.register("offers", MunicipalOfferViewSet, basename="municipal-offers")

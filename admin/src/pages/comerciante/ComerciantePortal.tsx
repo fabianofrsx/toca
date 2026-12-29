@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Route, Routes, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -12,9 +12,10 @@ import {
 } from 'lucide-react';
 import { PortalLayout, NavItemConfig } from '../../layouts/PortalLayout';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
-import { apiRequest } from '../../services/api';
+import { Item, useApi, useCollection } from '../../hooks/useCollection';
+import { FieldConfig, ResourceForm, ResourcePage } from '../../components/ResourcePage';
+import { BUSINESS_CATEGORIES } from '../prefeitura/PrefeituraModules';
 import { DEMO_ADS, DEMO_BUSINESSES, DEMO_OFFERS } from '../../services/demoState';
-import { OfferRecord } from '../../types/admin';
 import {
   Badge,
   Button,
@@ -27,6 +28,8 @@ import {
   StatusBadge,
   inputStyle,
 } from '../../components/ui/AdminUI';
+
+const API = '/api/v1/merchant';
 
 const MERCHANT_NAV: NavItemConfig[] = [
   { label: 'Dashboard', to: '/comerciante', icon: LayoutDashboard, end: true },
@@ -41,15 +44,15 @@ const MERCHANT_NAV: NavItemConfig[] = [
 const MerchantCreateOffer: React.FC<{
   businessId: string;
   businessName: string;
-  onCreated: (offer: OfferRecord) => void;
-}> = ({ businessId, businessName, onCreated }) => {
+}> = ({ businessId, businessName }) => {
   const navigate = useNavigate();
-  const { session } = useAdminAuth();
+  const offers = useCollection(`${API}/offers/`, DEMO_OFFERS as unknown as Item[]);
+  const [error, setError] = useState('');
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [highlight, setHighlight] = useState('15% OFF');
-  const [validUntil, setValidUntil] = useState('2027-01-20');
+  const [validUntil, setValidUntil] = useState(() => new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10));
   const [feedback, setFeedback] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,26 +65,18 @@ const MerchantCreateOffer: React.FC<{
       valid_until: validUntil,
     };
 
-    let created: OfferRecord;
-    if (session?.mode === 'api' && session.accessToken) {
-      created = await apiRequest<OfferRecord>('/api/v1/merchant/offers/', {
-        method: 'POST',
-        body: payload,
-        token: session.accessToken,
-        tenantSlug: session.tenantSlug,
-      });
-    } else {
-      created = {
-        id: `off-${Date.now()}`,
-        ...payload,
-        business_name: businessName,
-        is_sponsored: false,
-        status: 'pending',
-      };
+    setError('');
+    setFeedback('');
+    try {
+      await offers.save(
+        offers.live ? payload : { ...payload, business_name: businessName, status: 'pending' }
+      );
+      setFeedback('Oferta enviada para aprovação do administrador municipal!');
+      setTitle('');
+      setDescription('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível enviar a oferta.');
     }
-
-    onCreated(created);
-    setFeedback('Oferta enviada para aprovação do administrador municipal!');
   };
 
   return (
@@ -104,8 +99,9 @@ const MerchantCreateOffer: React.FC<{
             </Field>
           </div>
           {feedback && <FeedbackBanner message={feedback} />}
+          {error && <FeedbackBanner message={error} tone="error" />}
           <div style={{ display: 'flex', gap: '10px' }}>
-            <Button type="submit">Enviar para aprovação</Button>
+            <Button type="submit" disabled={!businessId}>Enviar para aprovação</Button>
             <Button variant="tertiary" onClick={() => navigate('/comerciante/ofertas')}>Cancelar</Button>
           </div>
         </form>
@@ -114,38 +110,60 @@ const MerchantCreateOffer: React.FC<{
   );
 };
 
+const COMPANY_FIELDS: FieldConfig[] = [
+  { name: 'name', label: 'Nome fantasia', required: true },
+  { name: 'category', label: 'Categoria', type: 'select', options: BUSINESS_CATEGORIES },
+  { name: 'address', label: 'Endereço', required: true },
+  { name: 'neighborhood', label: 'Bairro' },
+  { name: 'opening_hours', label: 'Horário de funcionamento' },
+  { name: 'whatsapp', label: 'WhatsApp (com DDD)' },
+  { name: 'phone', label: 'Telefone' },
+  { name: 'instagram', label: 'Instagram' },
+  { name: 'description', label: 'Descrição', type: 'textarea' },
+];
+const IMAGE_FIELDS: FieldConfig[] = [
+  { name: 'cover_image', label: 'Foto de capa (JPG, PNG ou WEBP até 5 MB)', type: 'image' },
+  { name: 'logo', label: 'Logotipo', type: 'image' },
+];
+const DEMO_COMPANY = DEMO_BUSINESSES as unknown as Item[];
+
+interface MerchantStats {
+  business_views: number;
+  offer_views: number;
+  whatsapp_clicks: number;
+  maps_clicks: number;
+}
+const DEMO_STATS: MerchantStats = { business_views: 342, offer_views: 189, whatsapp_clicks: 64, maps_clicks: 48 };
+
 export const ComerciantePortal: React.FC = () => {
   const navigate = useNavigate();
   const { session } = useAdminAuth();
-  const [company, setCompany] = useState(DEMO_BUSINESSES[0]);
-  const [offers, setOffers] = useState(DEMO_OFFERS);
-  const [campaigns, setCampaigns] = useState(DEMO_ADS);
-  const [savedMsg, setSavedMsg] = useState('');
-  const [uploadError, setUploadError] = useState('');
+  const { live, request } = useApi();
+  const companies = useCollection(`${API}/businesses/`, DEMO_COMPANY);
+  const company = companies.items[0];
+  const [stats, setStats] = useState<MerchantStats | null>(live ? null : DEMO_STATS);
 
-  const handleImageCheck = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUploadError('');
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowed.includes(file.type)) {
-      setUploadError('Formato inválido. Envie apenas JPG, PNG ou WEBP.');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('A imagem deve ter no máximo 5 MB.');
-      return;
-    }
-    setSavedMsg(`Imagem "${file.name}" validada e pronta para envio.`);
-  };
+  useEffect(() => {
+    if (!live) return;
+    request<MerchantStats>(`${API}/dashboard/`).then(setStats).catch(() => setStats(null));
+  }, [live, request]);
+
+  const value = (n?: number) => n ?? '…';
+  const channels = stats && [
+    { label: 'Perfil', value: stats.business_views },
+    { label: 'Ofertas', value: stats.offer_views },
+    { label: 'WhatsApp', value: stats.whatsapp_clicks },
+    { label: 'Mapas', value: stats.maps_clicks },
+  ];
 
   return (
     <PortalLayout
       portalTitle="Painel Comerciante"
-      portalSubtitle={company.name}
+      portalSubtitle={company?.name ?? (companies.loading ? 'Carregando…' : 'Cadastre sua empresa')}
       accentColor="#16A36A"
       navItems={MERCHANT_NAV}
     >
+      {companies.error && <FeedbackBanner message={companies.error} tone="error" />}
       <Routes>
         <Route
           index
@@ -161,24 +179,11 @@ export const ComerciantePortal: React.FC = () => {
                 }
               />
               <div className="admin-grid-4">
-                <StatCard label="Visualizações da empresa" value={342} />
-                <StatCard label="Visualizações de ofertas" value={189} accent="#16A36A" />
-                <StatCard label="Cliques no WhatsApp" value={64} accent="#16A36A" />
-                <StatCard label="Cliques em localização" value={48} accent="#D97706" />
+                <StatCard label="Visualizações da empresa" value={value(stats?.business_views)} />
+                <StatCard label="Visualizações de ofertas" value={value(stats?.offer_views)} accent="#16A36A" />
+                <StatCard label="Cliques no WhatsApp" value={value(stats?.whatsapp_clicks)} accent="#16A36A" />
+                <StatCard label="Cliques em localização" value={value(stats?.maps_clicks)} accent="#D97706" />
               </div>
-              <Card title="Desempenho semanal de contatos">
-                <MiniBarChart
-                  color="#16A36A"
-                  data={[
-                    { label: 'Seg', value: 14 },
-                    { label: 'Ter', value: 19 },
-                    { label: 'Qua', value: 23 },
-                    { label: 'Qui', value: 21 },
-                    { label: 'Sex', value: 31 },
-                    { label: 'Sáb', value: 42 },
-                  ]}
-                />
-              </Card>
             </>
           }
         />
@@ -189,38 +194,18 @@ export const ComerciantePortal: React.FC = () => {
             <>
               <PageTitle title="Dados da empresa" subtitle="Mantenha endereço, horário, WhatsApp e redes sempre atualizados" />
               <Card>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setSavedMsg('Informações da empresa atualizadas com sucesso!');
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '600px' }}
-                >
-                  <Field label="Nome fantasia">
-                    <input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} required style={inputStyle} />
-                  </Field>
-                  <div className="admin-grid-2">
-                    <Field label="Categoria">
-                      <input value={company.category} onChange={(e) => setCompany({ ...company, category: e.target.value })} style={inputStyle} />
-                    </Field>
-                    <Field label="Horário de funcionamento">
-                      <input value={company.opening_hours} onChange={(e) => setCompany({ ...company, opening_hours: e.target.value })} style={inputStyle} />
-                    </Field>
-                  </div>
-                  <Field label="Endereço">
-                    <input value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} style={inputStyle} />
-                  </Field>
-                  <div className="admin-grid-2">
-                    <Field label="WhatsApp">
-                      <input value={company.whatsapp} onChange={(e) => setCompany({ ...company, whatsapp: e.target.value })} style={inputStyle} />
-                    </Field>
-                    <Field label="Instagram">
-                      <input value={company.instagram} onChange={(e) => setCompany({ ...company, instagram: e.target.value })} style={inputStyle} />
-                    </Field>
-                  </div>
-                  {savedMsg && <FeedbackBanner message={savedMsg} />}
-                  <Button type="submit">Salvar dados da empresa</Button>
-                </form>
+                {companies.loading ? (
+                  <p style={{ margin: 0 }}>Carregando…</p>
+                ) : (
+                  <ResourceForm
+                    key={company?.id ?? 'new'}
+                    fields={COMPANY_FIELDS}
+                    item={company}
+                    submitLabel="Salvar dados da empresa"
+                    successMessage={company ? 'Informações da empresa atualizadas com sucesso!' : 'Empresa enviada para aprovação da Prefeitura.'}
+                    onSubmit={(body) => companies.save(body as Record<string, unknown>, company?.id)}
+                  />
+                )}
               </Card>
             </>
           }
@@ -230,13 +215,25 @@ export const ComerciantePortal: React.FC = () => {
           path="imagens"
           element={
             <>
-              <PageTitle title="Imagens da empresa" subtitle="Envie logotipo e fotos de capa (JPG, PNG ou WEBP até 5 MB)" />
+              <PageTitle title="Imagens da empresa" subtitle="Envie logotipo e foto de capa" />
               <Card>
-                <Field label="Selecionar imagem para validação">
-                  <input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={handleImageCheck} />
-                </Field>
-                {uploadError && <FeedbackBanner message={uploadError} tone="error" />}
-                {savedMsg && <FeedbackBanner message={savedMsg} />}
+                {!company ? (
+                  <p style={{ margin: 0 }}>Cadastre primeiro os dados da empresa.</p>
+                ) : (
+                  <>
+                    {(company.resolved_cover_image || company.cover_image_url) && (
+                      <img src={company.resolved_cover_image || company.cover_image_url} alt="Capa atual" style={{ maxWidth: '360px', width: '100%', borderRadius: '12px' }} />
+                    )}
+                    <ResourceForm
+                      key={company.id}
+                      fields={IMAGE_FIELDS}
+                      item={company}
+                      submitLabel="Enviar imagens"
+                      successMessage="Imagens salvas."
+                      onSubmit={(body) => (body instanceof FormData ? companies.save(body, company.id) : Promise.reject(new Error('Escolha uma imagem.')))}
+                    />
+                  </>
+                )}
               </Card>
             </>
           }
@@ -245,88 +242,54 @@ export const ComerciantePortal: React.FC = () => {
         <Route
           path="ofertas"
           element={
-            <>
-              <PageTitle
-                title="Minhas ofertas"
-                subtitle="Crie promoções locais e acompanhe a aprovação"
-                actions={
-                  <Button onClick={() => navigate('/comerciante/ofertas/nova')}>
-                    <Plus size={16} /> Nova oferta
-                  </Button>
-                }
-              />
-              <Card>
-                <div className="admin-table-wrap">
-                  <table className="admin-table">
-                    <thead><tr><th>Oferta</th><th>Destaque</th><th>Validade</th><th>Status</th></tr></thead>
-                    <tbody>
-                      {offers.map((o) => (
-                        <tr key={o.id}>
-                          <td><strong>{o.title}</strong></td>
-                          <td><Badge tone="success">{o.highlight_badge || '—'}</Badge></td>
-                          <td>{o.valid_until}</td>
-                          <td><StatusBadge status={o.status} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            </>
-          }
-        />
-
-        <Route
-          path="ofertas/nova"
-          element={
-            <MerchantCreateOffer
-              businessId={company.id}
-              businessName={company.name}
-              onCreated={(o) => setOffers((prev) => [o, ...prev])}
+            <ResourcePage
+              title="Minhas ofertas"
+              subtitle="Toda oferta nova ou alterada passa pela aprovação da Prefeitura"
+              endpoint={`${API}/offers/`}
+              demo={DEMO_OFFERS as unknown as Item[]}
+              newLabel="Nova oferta"
+              createTo="/comerciante/ofertas/nova"
+              fields={[
+                { name: 'title', label: 'Título da oferta', required: true },
+                { name: 'highlight_badge', label: 'Selo de destaque' },
+                { name: 'valid_until', label: 'Validade', type: 'date', required: true },
+                { name: 'image', label: 'Foto da oferta', type: 'image' },
+                { name: 'description', label: 'Descrição', type: 'textarea', required: true },
+              ]}
+              columns={[
+                { label: 'Oferta', render: (o) => <strong>{o.title}</strong> },
+                { label: 'Destaque', render: (o) => <Badge tone="success">{o.highlight_badge || '—'}</Badge> },
+                { label: 'Validade', render: (o) => o.valid_until },
+                { label: 'Status', render: (o) => <StatusBadge status={o.status} /> },
+              ]}
             />
           }
         />
 
+        <Route path="ofertas/nova" element={<MerchantCreateOffer businessId={company?.id ?? ''} businessName={company?.name ?? ''} />} />
+
         <Route
           path="campanhas"
           element={
-            <>
-              <PageTitle
-                title="Campanhas e destaque"
-                subtitle="Solicite destaque patrocinado (aprovação manual no MVP, sem cobrança automática)"
-                actions={
-                  <Button
-                    onClick={() =>
-                      setCampaigns((prev) => [
-                        {
-                          id: `ad-${Date.now()}`,
-                          title: `Solicitação de destaque — ${company.name}`,
-                          destination_url: '/tabs/explorar',
-                          placement: 'sponsored_business',
-                          start_date: '2027-01-05',
-                          end_date: '2027-02-05',
-                          status: 'pending',
-                        },
-                        ...prev,
-                      ])
-                    }
-                  >
-                    <Plus size={15} /> Solicitar destaque
-                  </Button>
-                }
-              />
-              <Card>
-                {campaigns.map((c) => (
-                  <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--toca-divider)' }}>
-                    <div>
-                      <strong style={{ display: 'block' }}>{c.title}</strong>
-                      <span style={{ fontSize: '12.5px', color: 'var(--toca-text-secondary)' }}>{c.start_date} até {c.end_date}</span>
-                    </div>
-                    <StatusBadge status={c.status} />
-                  </div>
-                ))}
-              </Card>
-            </>
+            <ResourcePage
+              title="Campanhas e destaque"
+              subtitle="Solicite destaque patrocinado (aprovação manual, sem cobrança automática)"
+              endpoint={`${API}/advertisements/`}
+              demo={DEMO_ADS as unknown as Item[]}
+              newLabel="Solicitar destaque"
+              successMessage="Solicitação enviada."
+              fields={[
+                { name: 'title', label: 'Nome da campanha', required: true, initial: company ? `Destaque — ${company.name}` : '' },
+                { name: 'placement', label: 'Onde destacar', type: 'select', options: [['sponsored_business', 'Minha empresa'], ['sponsored_offer', 'Minha oferta'], ['banner', 'Banner']] },
+                { name: 'start_date', label: 'Início', type: 'date', required: true },
+                { name: 'end_date', label: 'Fim', type: 'date', required: true },
+              ]}
+              columns={[
+                { label: 'Campanha', render: (c) => <strong>{c.title}</strong> },
+                { label: 'Período', render: (c) => `${String(c.start_date).slice(0, 10)} até ${String(c.end_date).slice(0, 10)}` },
+                { label: 'Status', render: (c) => <StatusBadge status={c.status} /> },
+              ]}
+            />
           }
         />
 
@@ -336,15 +299,7 @@ export const ComerciantePortal: React.FC = () => {
             <>
               <PageTitle title="Relatórios do comerciante" subtitle="Resultados das suas ofertas e contatos pelo aplicativo" />
               <Card title="Cliques por canal">
-                <MiniBarChart
-                  color="#16A36A"
-                  data={[
-                    { label: 'Perfil', value: 342 },
-                    { label: 'Ofertas', value: 189 },
-                    { label: 'WhatsApp', value: 64 },
-                    { label: 'Mapas', value: 48 },
-                  ]}
-                />
+                {channels ? <MiniBarChart color="#16A36A" data={channels} /> : <p style={{ margin: 0 }}>Carregando…</p>}
               </Card>
             </>
           }
