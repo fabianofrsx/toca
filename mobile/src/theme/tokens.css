@@ -1,0 +1,111 @@
+/* TOCA Design System Tokens — White-label Municipal Superapp (FRSX Sistemas) */
+
+:root {
+  /* Core Palette (Spec 2.3) */
+  --toca-bg: #FAF9F8;
+  --toca-surface: #FFFFFF;
+  --toca-surface-subtle: #EFEDEA;
+  --toca-surface-elevated: #FFFFFF;
+  --toca-text-primary: #17212B;
+  --toca-text-secondary: #5B6676;
+  --toca-text-muted: #8C98A9;
+
+  /* White-label configurable accent (União dos Palmares — Tocando pra frente) */
+  --toca-accent: #F4511E;
+  --toca-accent-hover: #D84315;
+  --toca-accent-soft: #FFF3EE;
+  --toca-accent-border: #FFCCBC;
+  --toca-accent-contrast: #FFFFFF;
+
+  /* Semantic Status */
+  --toca-success: #16A36A;
+  --toca-success-soft: #ECFDF5;
+  --toca-warning: #F59E0B;
+  --toca-warning-soft: #FFFBEB;
+  --toca-error: #DC4444;
+  --toca-error-soft: #FEF2F2;
+  --toca-divider: #E9E6E2;
+
+  /* Institutional Official Identity (União dos Palmares maroon #420E00 — strictly separated from ads) */
+  --toca-civic-bg: #FBF4F1;
+  --toca-civic-surface: #FFFFFF;
+  --toca-civic-border: #ECD6CE;
+  --toca-civic-text: #420E00;
+  --toca-civic-badge-bg: #F3E2DC;
+
+  /* Transparent Sponsored Content Markers */
+  --toca-sponsored-bg: #FEF3C7;
+  --toca-sponsored-text: #92400E;
+
+  /* Typography */
+  --toca-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --toca-text-xs: 0.75rem;     /* 12px */
+  --toca-text-sm: 0.875rem;    /* 14px */
+  --toca-text-base: 0.9375rem; /* 15px */
+  --toca-text-md: 1rem;        /* 16px */
+  --toca-text-lg: 1.125rem;    /* 18px */
+  --toca-text-xl: 1.375rem;    /* 22px */
+  --toca-text-2xl: 1.625rem;   /* 26px */
+
+  /* Spacing Scale */
+  --toca-space-1: 4px;
+  --toca-space-2: 8px;
+  --toca-space-3: 12px;
+  --toca-space-4: 16px;
+  --toca-space-5: 20px;
+  --toca-space-6: 24px;
+  --toca-space-8: 32px;
+  --toca-space-10: 40px;
+
+  /* Border Radius */
+  --toca-radius-xs: 8px;
+  --toca-radius-sm: 12px;
+  --toca-radius-md: 16px;
+  --toca-radius-lg: 20px;
+  --toca-radius-xl: 24px;
+  --toca-radius-pill: 9999px;
+
+  /* Airy Elevation Shadows */
+  --toca-shadow-xs: none;
+  --toca-shadow-sm: 0 0 0 1px #ECE9E5;
+  --toca-shadow-md: 0 8px 24px rgba(23, 33, 43, 0.08), 0 2px 6px rgba(23, 33, 43, 0.03);
+  --toca-shadow-lg: 0 18px 42px rgba(23, 33, 43, 0.14);
+
+  /* Motion */
+  --toca-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --toca-duration-fast: 140ms;
+  --toca-duration-base: 220ms;
+  --toca-duration-slow: 340ms;
+
+  /* Layout Metrics */
+  --toca-tabbar-height: 68px;
+  --toca-max-width: 520px;
+
+  /* Ionic Framework Integration */
+  --ion-font-family: var(--toca-font-family);
+  --ion-background-color: var(--toca-bg);
+  --ion-text-color: var(--toca-text-primary);
+  --ion-color-primary: var(--toca-accent);
+  --ion-color-primary-contrast: var(--toca-accent-contrast);
+  --ion-color-success: var(--toca-success);
+  --ion-color-warning: var(--toca-warning);
+  --ion-color-danger: var(--toca-error);
+  --ion-border-color: var(--toca-divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --toca-duration-fast: 0ms;
+    --toca-duration-base: 0ms;
+    --toca-duration-slow: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

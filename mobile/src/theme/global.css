@@ -1,0 +1,194 @@
+/* TOCA Global Styles & Microinteractions */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--toca-bg);
+  color: var(--toca-text-primary);
+  font-family: var(--toca-font-family);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2.5px solid var(--toca-accent);
+  outline-offset: 2px;
+}
+
+/* Mobile-first shell centered nicely on larger viewports */
+.toca-app-shell {
+  width: 100%;
+  max-width: var(--toca-max-width);
+  margin: 0 auto;
+  min-height: 100dvh;
+  background-color: var(--toca-bg);
+  position: relative;
+}
+
+.toca-page-scroll {
+  padding-bottom: calc(var(--toca-tabbar-height) + env(safe-area-inset-bottom, 0px) + 28px);
+}
+
+.toca-container {
+  padding-left: var(--toca-space-4);
+  padding-right: var(--toca-space-4);
+}
+
+/* Smooth horizontal carousels without visible scrollbars */
+.toca-hscroll {
+  display: flex;
+  gap: var(--toca-space-3);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--toca-space-4);
+  scroll-padding-right: var(--toca-space-4);
+  padding-left: var(--toca-space-4);
+  padding-right: var(--toca-space-4);
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.toca-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Text truncation helpers */
+.toca-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.toca-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.toca-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Subtle entrance and feedback animations (Spec 14) */
+@keyframes tocaFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tocaHeartPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tocaShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes tocaSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.toca-animate-in {
+  animation: tocaFadeUp var(--toca-duration-base) var(--toca-ease) both;
+}
+
+.toca-pressable {
+  transition: transform var(--toca-duration-fast) var(--toca-ease),
+    box-shadow var(--toca-duration-fast) var(--toca-ease),
+    background-color var(--toca-duration-fast) var(--toca-ease);
+}
+
+.toca-pressable:active {
+  transform: scale(0.975);
+}
+
+.toca-heart-pop {
+  animation: tocaHeartPop 280ms var(--toca-ease);
+}
+
+/* Screen-reader only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Ionic tab bar polish */
+ion-tab-bar.toca-tab-bar {
+  --background: rgba(255, 255, 255, 0.96);
+  --border: 1px solid var(--toca-divider);
+  height: var(--toca-tabbar-height);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 -4px 18px rgba(23, 33, 43, 0.04);
+}
+
+ion-tab-button.toca-tab-button {
+  --color: var(--toca-text-secondary);
+  --color-selected: var(--toca-accent);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+ion-tab-button.toca-tab-button.tab-selected {
+  font-weight: 600;
+}
